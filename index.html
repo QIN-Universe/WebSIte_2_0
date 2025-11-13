@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>QIN UNIVERSE</title>
+  <link rel="stylesheet" href="css/Index_style.css">
+  <link rel="icon" href="images/logo.png" type="image/png">
+</head>
+<body>
+  <!-- КОНТЕНТ -->
+<main class="container">
+    <h1 class="page-title">В какие вселенные отправиться?</h1>
+
+    <div class="carousel">
+      <button class="arrow left" id="arrowLeft">❮</button>
+
+      <div class="carousel-track" id="universesContainer">
+        <!-- Вселенные подгружаются JS -->
+      </div>
+
+      <button class="arrow right" id="arrowRight">❯</button>
+    </div>
+
+    <div id="loading" class="loading">Загрузка...</div>
+    <div id="error" class="error" hidden>Ошибка загрузки данных.</div>
+  </main>
+
+  <script>
+document.addEventListener('DOMContentLoaded', () => {
+  loadUniverses();
+});
+
+async function loadUniverses() {
+  const container = document.getElementById('universesContainer');
+  const loading = document.getElementById('loading');
+  const error = document.getElementById('error');
+
+  loading.hidden = false;
+  error.hidden = true;
+
+  try {
+    const response = await fetch('get_universes.php');
+    if (!response.ok) throw new Error('Ошибка загрузки');
+    const data = await response.json();
+    if (!data.success || !data.universes) throw new Error('Пустой ответ');
+
+    renderUniverses(data.universes);
+    setupCarousel(container);
+  } catch (err) {
+    error.hidden = false;
+    console.error(err);
+  } finally {
+    loading.hidden = true;
+  }
+}
+
+function renderUniverses(universes) {
+  const container = document.getElementById('universesContainer');
+  container.innerHTML = '';
+
+  universes.forEach(u => {
+    const card = document.createElement('div');
+    card.className = 'universe-card';
+
+    const logo = document.createElement('div');
+    logo.className = 'universe-logo';
+    if (u.Logo) {
+      const img = document.createElement('img');
+      img.src = u.Logo;
+      img.alt = u.Name;
+      logo.appendChild(img);
+    } else {
+      logo.textContent = '🌌';
+    }
+
+    const name = document.createElement('div');
+    name.className = 'universe-name';
+    name.textContent = u.Name;
+
+    const status = document.createElement('div');
+    status.className = 'universe-status ' + getStatusClass(u.Status);
+    status.textContent = getStatusText(u.Status);
+
+    card.appendChild(logo);
+    card.appendChild(name);
+    card.appendChild(status);
+    container.appendChild(card);
+  });
+}
+
+function getStatusClass(status) {
+  switch (status) {
+    case 'Ended': return 'status-available';
+    case 'InProccess': return 'status-coming-soon';
+    default: return 'status-locked';
+  }
+}
+
+function getStatusText(status) {
+  switch (status) {
+    case 'Ended': return 'Завершена';
+    case 'InProccess': return 'В процессе';
+    default: return status || 'Неизвестно';
+  }
+}
+
+/* === НАСТОЯЩАЯ КАРУСЕЛЬ === */
+function setupCarousel(container) {
+  const arrowLeft = document.getElementById('arrowLeft');
+  const arrowRight = document.getElementById('arrowRight');
+  let cards = Array.from(container.children);
+  const total = cards.length;
+
+  // Если карточек < 3, дублируем до 3 минимум
+  while (cards.length < 3) {
+    cards.push(...cards.map(c => c.cloneNode(true)));
+  }
+
+  // Сохраняем позиции
+  let current = 0;
+  let isAnimating = false;
+
+  updateClasses();
+
+  function updateClasses() {
+    const totalCards = cards.length;
+    container.innerHTML = ''; // очистить
+    
+    // Добавляем класс для анимации выхода
+    container.classList.add('shifting');
+    
+    // берём 3 по кругу: current-1, current, current+1
+    for (let i = -1; i <= 1; i++) {
+      const index = (current + i + totalCards) % totalCards;
+      const card = cards[index].cloneNode(true);
+      
+      // Добавляем классы для анимации входа
+      card.classList.add('slide-in');
+      if (i === -1) card.classList.add('from-left');
+      if (i === 1) card.classList.add('from-right');
+      
+      if (i === 0) {
+        card.classList.add('center');
+      } else {
+        card.classList.add('side');
+      }
+      
+      container.appendChild(card);
+    }
+    
+    // Убираем класс анимации после завершения
+    setTimeout(() => {
+      container.classList.remove('shifting');
+      // Убираем классы входа после анимации
+      const allCards = container.querySelectorAll('.universe-card');
+      allCards.forEach(card => {
+        card.classList.remove('slide-in', 'from-left', 'from-right');
+      });
+    }, 600);
+  }
+
+  // Обработчики стрелок с защитой от спама
+  arrowLeft.addEventListener('click', () => {
+    if (isAnimating) return;
+    isAnimating = true;
+    current = (current - 1 + cards.length) % cards.length;
+    updateClasses();
+    setTimeout(() => { isAnimating = false; }, 600);
+  });
+
+  arrowRight.addEventListener('click', () => {
+    if (isAnimating) return;
+    isAnimating = true;
+    current = (current + 1) % cards.length;
+    updateClasses();
+    setTimeout(() => { isAnimating = false; }, 600);
+  });
+} </script>
+</body>
+</html>
